@@ -23,7 +23,7 @@ class _ContactManagementPageState extends State<ContactManagementPage> {
     });
   }
 
-  void saveContact() async{
+  void saveContact() async {
     final contact = {
       "name": nameController.text.trim(),
       "email": emailController.text.trim(),
@@ -34,23 +34,23 @@ class _ContactManagementPageState extends State<ContactManagementPage> {
                 "value": field["value"] ?? "",
               })
           .toList(),
-          "createdAt": FieldValue.serverTimestamp(),
+      "createdAt": FieldValue.serverTimestamp(),
     };
- await FirebaseFirestore.instance.collection("user").add(contact);
+    await FirebaseFirestore.instance.collection("users").add(contact);
     setState(() {
-       contacts.add({
-      "name": contact["name"] as String,
-      "email": contact["email"] as String,
-      "phone number": contact["phone number"] as String,
-      "customFields": contact["customFields"].toString(),
-    });
+      contacts.add({
+        "name": contact["name"] as String,
+        "email": contact["email"] as String,
+        "phone": contact["phone"] as String,
+        "customFields": contact["customFields"].toString(),
+      });
       nameController.clear();
       emailController.clear();
       phoneController.clear();
       customFields.clear();
     });
 
-    Navigator.pop(context); // Close dialog
+    Navigator.pop(context);
   }
 
   void showAddContactDialog() {
@@ -74,7 +74,8 @@ class _ContactManagementPageState extends State<ContactManagementPage> {
                 decoration: const InputDecoration(labelText: "Phone"),
               ),
               const SizedBox(height: 10),
-              const Text("Custom Fields", style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text("Custom Fields",
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
               ...customFields.asMap().entries.map(
                 (entry) {
@@ -83,7 +84,8 @@ class _ContactManagementPageState extends State<ContactManagementPage> {
                     children: [
                       Expanded(
                         child: TextField(
-                          onChanged: (value) => customFields[index]["label"] = value,
+                          onChanged: (value) =>
+                              customFields[index]["label"] = value,
                           decoration: const InputDecoration(
                               hintText: "Field Name (e.g. Company)"),
                         ),
@@ -91,7 +93,8 @@ class _ContactManagementPageState extends State<ContactManagementPage> {
                       const SizedBox(width: 5),
                       Expanded(
                         child: TextField(
-                          onChanged: (value) => customFields[index]["value"] = value,
+                          onChanged: (value) =>
+                              customFields[index]["value"] = value,
                           decoration: const InputDecoration(hintText: "Value"),
                         ),
                       ),

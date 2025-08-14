@@ -1,141 +1,67 @@
+import 'package:crm_app/pages/chatScreen.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-class ChatPage extends StatefulWidget {
-  final String currentUserId;
-  final String otherUserId;
-
-  const ChatPage({
-    super.key,
-    required this.currentUserId,
-    required this.otherUserId,
-  });
+class UserListScreen extends ConsumerWidget {
+  const UserListScreen({super.key});
 
   @override
-  State<ChatPage> createState() => _ChatPageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
 
-class _ChatPageState extends State<ChatPage> {
-  final TextEditingController messageController = TextEditingController();
-
-  final List<Map<String, dynamic>> messages = [
-    {
-      "senderId": "user1",
-      "text": "Hey there!",
-      "imageUrl": null,
-      "timestamp": DateTime.now().subtract(const Duration(minutes: 2)),
-    },
-    {
-      "senderId": "user2",
-      "text": "Hello! How’s it going?",
-      "imageUrl": null,
-      "timestamp": DateTime.now().subtract(const Duration(minutes: 1)),
-    },
-  ];
-
-  void sendMessage({String? text, String? imageUrl}) {
-    if ((text == null || text.trim().isEmpty) && imageUrl == null) return;
-
-    setState(() {
-      messages.add({
-        "senderId": widget.currentUserId,
-        "text": text,
-        "imageUrl": imageUrl,
-        "timestamp": DateTime.now(),
-      });
-    });
-
-    messageController.clear();
-  }
-
-  void pickImage() async {
-    // TODO: Integrate Image Picker + Firebase Storage upload
-    sendMessage(imageUrl: "https://via.placeholder.com/150"); // demo
-  }
-
-  Widget buildMessage(Map<String, dynamic> msg) {
-    bool isMe = msg["senderId"] == widget.currentUserId;
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isMe ? Colors.blue[200] : Colors.grey[300],
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            if (msg["text"] != null && msg["text"].isNotEmpty)
-              Text(
-                msg["text"],
-                style: const TextStyle(fontSize: 16),
-              ),
-            if (msg["imageUrl"] != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Image.network(
-                  msg["imageUrl"],
-                  width: 150,
-                  height: 150,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              DateFormat('hh:mm a').format(msg["timestamp"]),
-              style: const TextStyle(fontSize: 10, color: Colors.black54),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Chat"),
+        title: const Text("Users"),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              reverse: false,
-              itemCount: messages.length,
-              itemBuilder: (context, index) {
-                return buildMessage(messages[index]);
-              },
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            color: Colors.white,
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.photo),
-                  onPressed: pickImage,
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text("Error loading users"));
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final currentUserId = FirebaseAuth.instance.currentUser!.uid;
+          final users = snapshot.data!.docs
+              .where((doc) => doc.id != currentUserId)
+              .toList();
+          if (users.isEmpty) {
+            return const Center(child: Text("No users found"));
+          }
+
+          return ListView.builder(
+            itemCount: users.length,
+            itemBuilder: (context, index) {
+              final user = users[index].data() as Map<String, dynamic>;
+
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundImage: NetworkImage(user['profilePic'] ?? ''),
+                  child: user['profilePic'] == null
+                      ? const Icon(Icons.person)
+                      : null,
                 ),
-                Expanded(
-                  child: TextField(
-                    controller: messageController,
-                    decoration: const InputDecoration(
-                      hintText: "Type a message...",
-                      border: InputBorder.none,
+                title: Text(user['name'] ?? 'Unknown'),
+                subtitle: Text(user['email'] ?? ''),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ChatScreen(
+                        currentUserId: '',
+                        otherUserId: '',
+                        otherUserName: '',
+                      ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: () => sendMessage(text: messageController.text),
-                ),
-              ],
-            ),
-          ),
-        ],
+                  );
+                },
+              );
+            },
+          );
+        },
       ),
     );
   }
